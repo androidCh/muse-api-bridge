@@ -11,6 +11,9 @@ exactly like you chatting with Muse yourself. The bridge only moves
 requests and answers between your programs and an agent turn that
 you already run.
 
+## Start here
+
+New to the bridge? EXAMPLE.md is a complete end-to-end setup: Tailscale, the server, the agent side, and calling it from WorkBuddy.
 ## How it works
 
 ```
