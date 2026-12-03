@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# bridge-warm-wait: after finishing a job, the bridge worker stays warm
+# for follow-up requests instead of ending its turn. While waiting it
+# keeps a heartbeat marker fresh (~/hooks/state/api-bridge/warm), which
+# tells the api-bridge hook script not to wake a second worker, and it
+# polls the inbox itself. When a new unanswered job appears it claims
+# it atomically (same claim files the hook script uses) and prints
+#   NEW_JOB {"job_id":"...","job_path":"..."}
+# When nothing arrives within the idle window it prints IDLE_TIMEOUT;
+# when the warm session reaches its total cap it prints TOTAL_CAP.
+# Both end the wait with the marker removed, so the hook resumes its
+# normal wake duty (self-healing if this worker dies: the marker goes
+# stale within 45s and the hook takes over again).
+set -uo pipefail
+
+INBOX="${BRIDGE_HOME:-$HOME/bridge}/inbox"
+OUTBOX="${BRIDGE_HOME:-$HOME/bridge}/outbox"
+STATE="${BRIDGE_STATE_DIR:-$HOME/hooks/state/api-bridge}"
+WARM="$STATE/warm"
+IDLE="${BRIDGE_WARM_IDLE:-180}"
+CAP="${BRIDGE_WARM_CAP:-1500}"
+OWNER="warm-$$"
+mkdir -p "$STATE" "$INBOX" "$OUTBOX"
+
+now=$(date +%s)
+start="$now"
+if [ -f "$WARM" ]; then
+  s=$(head -n 1 "$WARM" 2>/dev/null || echo "")
+  case "$s" in ''|*[!0-9]*) : ;; *) start="$s" ;; esac
+fi
+cap_end=$((start + CAP))
+if [ "$now" -ge "$cap_end" ]; then
+  rm -f "$WARM"
+  echo "TOTAL_CAP"
+  exit 0
+fi
+printf '%s\n' "$start" > "$WARM.tmp.$$" && mv "$WARM.tmp.$$" "$WARM"
+
+deadline=$((now + IDLE))
+[ "$deadline" -gt "$cap_end" ] && deadline=$cap_end
+
+while [ "$(date +%s)" -lt "$deadline" ]; do
+  touch "$WARM" 2>/dev/null || true
+  for j in "$INBOX"/*.json; do
+    [ -e "$j" ] || continue
+    id=$(basename "$j" .json)
+    [ -e "$OUTBOX/$id.txt" ] && continue
+    claim="$STATE/$id.claim"
+    tnow=$(date +%s)
+    claimed=0
+    if [ -f "$claim" ]; then
+      claimed_at=$(awk '{print $1}' "$claim" 2>/dev/null || echo 0)
+      case "$claimed_at" in ''|*[!0-9]*) claimed_at=0 ;; esac
+      [ $((tnow - claimed_at)) -lt 900 ] && continue
+      tmp="$claim.warm.$$"
+      printf '%s %s\n' "$tnow" "$OWNER" > "$tmp" && mv "$tmp" "$claim" && claimed=1
+    else
+      if ( set -C; printf '%s %s\n' "$tnow" "$OWNER" > "$claim" ) 2>/dev/null; then
+        claimed=1
+      fi
+    fi
+    if [ "$claimed" = 1 ]; then
+      sleep 1
+      if grep -q "$OWNER" "$claim" 2>/dev/null; then
+        printf 'NEW_JOB {"job_id":"%s","job_path":"%s"}\n' "$id" "$j"
+        exit 0
+      fi
+      # Lost a claim race; keep waiting.
+    fi
+  done
+  sleep 3
+done
+
+if [ "$(date +%s)" -ge "$cap_end" ]; then
+  rm -f "$WARM"
+  echo "TOTAL_CAP"
+else
+  rm -f "$WARM"
+  echo "IDLE_TIMEOUT"
+fi
+exit 0
