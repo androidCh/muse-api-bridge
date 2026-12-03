@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+# Runtime state must never be committed: tokens, keyring, sessions, jobs.
+bridge/
+token
+keys.json
+*.session
+.DS_Store
+
+
+
+
+
+
+
+
