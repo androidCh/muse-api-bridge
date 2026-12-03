@@ -13,7 +13,7 @@ you already run.
 
 ## Start here
 
-New to the bridge? EXAMPLE.md is a complete end-to-end setup: Tailscale, the server, the agent side, and calling it from WorkBuddy.
+New to the bridge? [EXAMPLE.md](EXAMPLE.md) is a complete end-to-end setup: Tailscale, the server, the agent side, and calling it from WorkBuddy.
 ## How it works
 
 ```
