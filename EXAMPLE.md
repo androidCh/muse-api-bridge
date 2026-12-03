@@ -76,7 +76,7 @@ Notes: the model name is always muse; usage token counts are always zero; send t
 
 The bridge is a plain OpenAI-compatible endpoint with Bearer-key auth, so any client that lets you set a custom base URL and API key can use it, not just WorkBuddy. Examples: Cursor, Continue, Cherry Studio, Chatbox, LobeChat, NextChat, Open Web UI, LibreChat, and any code using an OpenAI client library. Point the client at http://100.64.0.10:8080/v1, set the API key to the bridge key, and pick model muse.
 
-Boundary: only the Chat Completions API is implemented (plus /v1/models and streaming). Clients that require the Anthropic Messages API (Claude Code) or the Responses API (Codex) need a protocol-converssion layer in front of the bridge. That is not included here.
+Boundary: only the Chat Completions API is implemented (plus /v1/models and streaming). Clients that require the Anthropic Messages API (Claude Code) or the Responses API (Codex) need a protocol-conversion layer in front of the bridge. That is not included here.
 
 ## 5. Verify and troubleshoot
 
